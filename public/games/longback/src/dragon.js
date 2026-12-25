@@ -1,6 +1,6 @@
 import * as THREE from './three.js';
 import { radius, rng } from './course.js';
-import { toon, inkMaterial, inked, taperTube, bladeGeometry, css } from './toon.js';
+import { toon, inked, taperTube, bladeGeometry, css } from './toon.js';
 import { CURSE } from './palettes.js';
 
 const DS = 4, RAD = 36, MAX = 610;
@@ -40,22 +40,35 @@ function scaleTexture(p) {
   return t;
 }
 
+// The body is posed on the graphics card: the processor only sends the spine, one texel per ring (point + radius, N, B).
+// Vertex "position" holds (ring, cos, sin); grow pushes the outline shell outwards.
+function posed(mat, spine, grow = 0) {
+  mat.onBeforeCompile = s => {
+    s.uniforms.spine = { value: spine };
+    s.vertexShader = 'uniform highp sampler2D spine;\nvec4 ring(int row) { return texelFetch(spine, ivec2(int(position.x + .5), row), 0); }\nvec3 outward() { return ring(1).xyz * position.y + ring(2).xyz * position.z; }\n' + s.vertexShader
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = outward();')
+      .replace('#include <begin_vertex>', `vec4 at = ring(0); vec3 transformed = at.xyz + outward() * (at.w + ${grow.toFixed(3)});`);
+  };
+  mat.customProgramCacheKey = () => 'posed' + grow;
+  return mat;
+}
+
 export class Dragon {
   constructor(scene) {
     this.group = new THREE.Group(); scene.add(this.group);
     for (const k of ['P', 'T', 'N', 'B']) this[k] = new Float32Array(MAX * 3);
     const geo = this.geo = new THREE.BufferGeometry(), nv = MAX * (RAD + 1);
-    for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) {
-      geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(nv * n), n).setUsage(THREE.DynamicDrawUsage));
-    }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(nv * 2), 2));
+    for (let i = 0; i < MAX; i++) for (let j = 0; j <= RAD; j++) geo.attributes.position.setXYZ(i * (RAD + 1) + j, i, COS[j], SIN[j]);
+    this.spine = new THREE.DataTexture(new Float32Array(MAX * 3 * 4), MAX, 3, THREE.RGBAFormat, THREE.FloatType);
     const idx = [];
     for (let i = 0; i < MAX - 1; i++) for (let j = 0; j < RAD; j++) {
       const a = i * (RAD + 1) + j, b = a + RAD + 1;
       idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
     geo.setIndex(idx);
-    this.mat = toon(0xffffff);
-    const body = new THREE.Mesh(geo, this.mat), ink = new THREE.Mesh(geo, inkMaterial(0.16));
+    this.mat = posed(toon(0xffffff), this.spine);
+    const body = new THREE.Mesh(geo, this.mat), ink = new THREE.Mesh(geo, posed(new THREE.MeshBasicMaterial({ color: 0x14101c, side: THREE.BackSide }), this.spine, 0.16));
     body.frustumCulled = ink.frustumCulled = false;
     this.group.add(body, ink);
     this.head = null;
@@ -76,7 +89,7 @@ export class Dragon {
     uv.needsUpdate = true;
     this.geo.setDrawRange(0, (this.count - 1) * RAD * 6);
     this.glow = 0;
-    if (this.head) this.group.remove(this.head);
+    if (this.head) { this.group.remove(this.head); this.head.traverse(m => m.geometry?.dispose()); }
     this.buildHead(palette);
     this.update(0);
   }
@@ -86,7 +99,7 @@ export class Dragon {
     const { P, T, N, B, R, phase: f, wild: w, count } = this;
     const roll = Math.min(0.35 + this.level * 0.2, 1.1);
     let x = 0, y = 0, z = 0, nx = 0, ny = 1, nz = 0;
-    const pos = this.geo.attributes.position.array, nor = this.geo.attributes.normal.array;
+    const tex = this.spine.image.data, n1 = MAX * 4, b1 = MAX * 8;
     for (let i = 0, k = 0; i < count; i++, k += 3) {
       const s = i * DS;
       const yaw = w * (0.72 * Math.sin(0.0105 * s - 0.25 * t + f[0]) + 0.3 * Math.sin(0.023 * s - 0.4 * t + f[1]));
@@ -102,15 +115,10 @@ export class Dragon {
       T[k] = tx; T[k + 1] = ty; T[k + 2] = tz;
       N[k] = nx * cq + bx * sq; N[k + 1] = ny * cq + by * sq; N[k + 2] = nz * cq + bz * sq;
       B[k] = bx * cq - nx * sq; B[k + 1] = by * cq - ny * sq; B[k + 2] = bz * cq - nz * sq;
-      const r = R[i];
-      for (let j = 0, v = i * (RAD + 1) * 3; j <= RAD; j++, v += 3) {
-        const c = COS[j], e = SIN[j];
-        const dx = N[k] * c + B[k] * e, dy = N[k + 1] * c + B[k + 1] * e, dz = N[k + 2] * c + B[k + 2] * e;
-        nor[v] = dx; nor[v + 1] = dy; nor[v + 2] = dz;
-        pos[v] = P[k] + dx * r; pos[v + 1] = P[k + 1] + dy * r; pos[v + 2] = P[k + 2] + dz * r;
-      }
+      const q4 = i * 4; tex[q4 + 3] = R[i];
+      for (let c = 0; c < 3; c++) { tex[q4 + c] = P[k + c]; tex[n1 + q4 + c] = N[k + c]; tex[b1 + q4 + c] = B[k + c]; }
     }
-    this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
+    this.spine.needsUpdate = true;
     this.mat.emissive.setHex(0xffc84a).multiplyScalar(this.glow);
     this.placeHead(t);
   }

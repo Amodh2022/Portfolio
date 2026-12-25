@@ -296,17 +296,16 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 /* ---------- HUD ---------- */
 
-const path = $('spine'), pathLen = path.getTotalLength();
-let shown = {};
+const path = $('spine'), pathLen = path.getTotalLength(), dots = Array.from({ length: 201 }, (_, i) => path.getPointAtLength(pathLen * i / 200));
+let shown = {}, scoreAt = -1;
 function set(id, key, val, apply) { if (shown[id + key] !== val) { shown[id + key] = val; apply($(id), val); } }
 function hud() {
-  set('score', 't', Math.round(g.score).toLocaleString(), (e, x) => { e.textContent = x; });
+  if (!(g.t - scoreAt < 0.1 && g.t >= scoreAt)) { scoreAt = g.t; set('score', 't', Math.round(g.score).toLocaleString(), (e, x) => { e.textContent = x; }); }
   set('mult', 't', g.mult > 1 ? '×' + g.mult : '', (e, x) => { e.textContent = x; });
   set('hearts', 'n', g.hearts, (e, x) => { e.setAttribute('aria-label', `${Math.max(0, x)} of ${HEARTS} lives`); [...e.children].forEach((c, i) => c.classList.toggle('lost', i >= x)); });
   set('meter', 'w', Math.round(g.meter * 100), (e, x) => { e.style.setProperty('--m', x / 100); });
   set('meter', 'r', g.meter > 0.2 || g.boost, (e, x) => e.classList.toggle('ready', x));
-  const at = path.getPointAtLength(pathLen * clamp(g.s / g.course.length, 0, 1));
-  $('dot').setAttribute('cx', at.x); $('dot').setAttribute('cy', at.y);
+  set('dot', 'p', Math.round(200 * clamp(g.s / g.course.length, 0, 1)), (e, x) => { e.setAttribute('cx', dots[x].x); e.setAttribute('cy', dots[x].y); });
 }
 
 /* ---------- loop ---------- */
@@ -348,7 +347,20 @@ function step(dt) {
   input.flush();
 }
 
-let last = 0, slowFrames = 0, ratio = Math.min(devicePixelRatio || 1, 2);
+// Start no sharper than about 3.7 million pixels, then drop resolution on machines that cannot hold about 50 fps.
+const sharpest = () => Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.7e6 / (innerWidth * innerHeight)));
+let last = 0, ratio = sharpest(), spent = 0, count = 0, before = null;
+function pace(raw) {
+  if (raw > 0.5) { spent = count = 0; return; }              // came back from another tab
+  spent += raw; count++;
+  if (spent < 0.8 || count < 8) return;
+  const avg = spent / count; spent = count = 0;
+  if (before) {
+    if (avg > before.avg * 0.93) { ratio = before.ratio; before = null; pace.done = true; resize(); return; }   // fewer pixels did not help
+    before = null;
+  }
+  if (avg > 0.02 && ratio > 0.6 && !pace.done) { before = { avg, ratio }; ratio = Math.max(0.6, ratio * 0.75); resize(); }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; last = now;
@@ -357,9 +369,7 @@ function frame(now) {
   if (document.body.dataset.state !== 'menu') hud();
   speedLines();
   renderer.render(scene, camera);
-  // Drop resolution on machines that cannot hold about 45 fps.
-  slowFrames = raw > 0.023 && raw < 0.2 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-  if (slowFrames > 50 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); slowFrames = 0; resize(); }
+  pace(raw);
 }
 function resize() {
   renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
@@ -383,5 +393,7 @@ const showBest = () => { $('best').textContent = best ? `Best ride: ${best.toLoc
 
 loadLevel(0, 8); g.h = 0; enter('menu'); showBest(); aimCamera(0.016);
 $('play').disabled = false; $('play').textContent = 'Ride'; $('play').focus({ preventScroll: true });
+// Draw the fire and shockwave once while the menu loads, so their first use does not stall the ride.
+props.fire.visible = props.wave.visible = true; renderer.render(scene, camera); props.fire.visible = props.wave.visible = false;
 requestAnimationFrame(frame);
 globalThis.longback = { g, input, step, loadLevel, enter, play, dragon };   // handy from the console, used by tests/smoke.mjs

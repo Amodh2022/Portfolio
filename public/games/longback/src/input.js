@@ -5,18 +5,22 @@ export class Input {
   constructor(surface, boostBtn) {
     this.keys = new Set(); this.drag = 0; this.jump = this.slam = this.act = false; this.touchBoost = false; this.holding = false;
     const map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'j', ArrowUp: 'j', KeyW: 'j', ArrowDown: 's', KeyS: 's', ShiftLeft: 'b', ShiftRight: 'b', KeyE: 'b' };
+    const off = {};
     addEventListener('keydown', e => {
       const k = map[e.code];
       if (!k || e.ctrlKey || e.metaKey || e.target.closest?.('button') && e.code === 'Space') return;
       e.preventDefault();
-      if (!e.repeat) { if (k === 'j') this.jump = this.act = true; if (k === 's') this.slam = this.act = true; }
-      this.keys.add(k);
+      if (!e.repeat && !this.keys.has(k)) { if (k === 'j') this.jump = this.act = true; if (k === 's') this.slam = this.act = true; }
+      clearTimeout(off[k]); this.keys.add(k);
     });
-    addEventListener('keyup', e => this.keys.delete(map[e.code]));
+    // Some Linux set-ups report a held key as rapid release-and-press; wait a moment before believing a release.
+    addEventListener('keyup', e => { const k = map[e.code]; if (k) { clearTimeout(off[k]); off[k] = setTimeout(() => this.keys.delete(k), 25); } });
+    surface.addEventListener('contextmenu', e => e.preventDefault());   // right-click or long press would interrupt the ride
     addEventListener('blur', () => this.clear());
 
     let id = null, ax = 0, ay = 0, t0 = 0, moved = false;
     surface.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
       this.act = true;
       if (id !== null) { this.jump = true; return; }       // second finger jumps
       id = e.pointerId; ax = e.clientX; ay = e.clientY; t0 = e.timeStamp; moved = false; this.holding = true;

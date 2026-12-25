@@ -15,7 +15,12 @@ class Pool {
     for (const m of this.all) { m.frustumCulled = false; scene.add(m); }
   }
   put(m) { if (this.n < this.max) this.mesh.setMatrixAt(this.n++, m); }
-  flush() { for (const m of this.all) m.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.n = 0; }
+  // Send only the instances in use, not the whole pool.
+  flush() {
+    for (const m of this.all) m.count = this.n;
+    for (const a of [this.mesh.instanceMatrix, this.mesh.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, this.n) * a.itemSize); a.needsUpdate = true; }
+    this.n = 0;
+  }
 }
 
 export class Props {
@@ -88,7 +93,7 @@ export class Props {
     };
     const near = o => o.s > s - BACK && o.s < s + AHEAD;
     for (const o of this.c.fins) if (near(o) && !o.done) put(this.fins, o, 0, 0, 1, 1, 1);
-    for (const o of this.spikes) if (near(o)) { put(this.thorns, o, 0, o.q, o.k, o.k, o.k); put(this.tips, o, 0, o.q, o.k, o.k, o.k); }
+    for (const o of this.spikes) if (near(o)) { put(this.thorns, o, 0, o.q, o.k, o.k, o.k); this.tips.put(M); }
     for (const o of this.c.embers) if (near(o) && !o.done) put(this.embers, o, o.h + 0.12 * Math.sin(t * 5 + o.s), 0, 0.8, 1.15, 0.8, t * 3 + o.s);
     for (const o of this.c.crystals) if (near(o) && !o.done) { put(this.crystals, o, 0, 0, 1, 1, 1, 0.4); put(this.crystals, { s: o.s + 0.7, a: o.a + 0.16 }, 0, 0.3, 0.6, 0.6, 0.6, 1); put(this.crystals, { s: o.s - 0.5, a: o.a - 0.17 }, 0, -0.35, 0.55, 0.5, 0.55, 2); }
 
@@ -100,7 +105,6 @@ export class Props {
       Q.setFromEuler(E.set(b.q.x + b.t * 7, b.q.y + b.t * 5, 0));
       this.shards.put(M.compose(b.p, Q, V.set(k, k, k))); this.shards.mesh.setColorAt(i++, b.c);
     }
-    this.shards.mesh.instanceColor.needsUpdate = true;
     for (const p of [this.fins, this.thorns, this.tips, this.embers, this.crystals, this.shards]) p.flush();
 
     if (this.wave.visible) {
