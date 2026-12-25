@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Longback</title>
+<meta name="claude:search" content="Longback is a fast 3D arcade runner. You surf up the back of a mile-long sky dragon while it writhes, sliding all the way around its body, dodging fins, jumping brambles, outrunning fire and slamming crystals, then leap off its brow to break a cursed gem. Ink-outlined cel-shaded look, keyboard and touch controls, endless levels.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+:root{--ink:#14101c;--paper:#fff3dc;--accent:#e8322c;--sun:#ffe23d}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#f79a4e;color:var(--paper);font:700 17px/1.45 "Zen Kaku Gothic New",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#view{touch-action:none}#lines{pointer-events:none}
+h1,h2,.num,#banner,.pop,button.main{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400}
+.ink{-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+button{font:inherit;color:var(--ink);background:var(--paper);border:3px solid var(--ink);min-width:48px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+button.main{font-size:26px;padding:10px 40px 12px;background:var(--sun);box-shadow:0 7px 0 var(--ink);border-radius:8px}
+button.main:hover{transform:translateY(2px);box-shadow:0 5px 0 var(--ink)}button.main:active{transform:translateY(7px);box-shadow:none}
+button.main:disabled{background:var(--paper);cursor:wait}
+
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:20px;padding:24px clamp(20px,6vw,90px);pointer-events:none}
+.screen>*{margin:0;max-width:26em}.screen button{pointer-events:auto}
+#menu,#over,#hud{visibility:hidden}[data-state=menu] #menu,[data-state=over] #over,[data-state=run] #hud,[data-state=leap] #hud,[data-state=freed] #hud{visibility:visible}
+h1{font-size:clamp(54px,10.5vw,138px);line-height:.95;max-width:none!important;-webkit-text-stroke-width:16px!important}
+h2{font-size:clamp(36px,6vw,68px);line-height:1.05;-webkit-text-stroke-width:12px!important}
+.lede{font-size:clamp(17px,1.7vw,21px);font-weight:900}
+dl{display:grid;grid-template-columns:auto auto;gap:5px 18px;font-size:16px}dt{color:var(--sun)}dd{margin:0}
+#best:empty{display:none}.num{font-size:clamp(52px,9vw,104px);line-height:1;color:var(--sun);-webkit-text-stroke-width:14px!important}
+.screen p,.screen dl{-webkit-text-stroke-width:5px}.touch .k,body:not(.touch) .f{display:none}
+
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;inset:14px 16px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#score{font:400 clamp(26px,4vw,42px)/1 "Dela Gothic One",Impact,sans-serif;font-variant-numeric:tabular-nums}
+#mult{font:400 24px/1.3 "Dela Gothic One",Impact,sans-serif;color:var(--sun);min-height:32px}
+.top>div:first-child{width:9.5em}
+svg.map{width:min(38vw,430px);height:52px;overflow:visible}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:10px;width:9.5em}
+#hearts{display:flex;gap:6px}#hearts i{width:28px;height:32px;background:var(--accent);border:3px solid var(--ink);border-radius:4px 4px 50% 50%/4px 4px 70% 70%;box-shadow:inset 5px 0 0 #ffffff66}
+#hearts i.lost{background:#14101c55;box-shadow:none}
+.btns{display:flex;gap:8px;pointer-events:auto}.btns button{padding:0;display:grid;place-items:center;border-radius:8px}.btns svg{width:22px;height:22px;fill:var(--ink)}
+#mute[aria-pressed=true] .wave{display:none}
+#meter{position:absolute;left:50%;bottom:24px;width:min(46vw,340px);height:22px;transform:translateX(-50%);background:#14101c80;border:3px solid var(--ink);border-radius:5px;overflow:hidden}
+#meter::before{content:"";position:absolute;inset:0;background:var(--paper);transform-origin:0 0;transform:scaleX(var(--m,0))}#meter.ready::before{background:var(--sun)}
+#boost{display:none;position:absolute;right:20px;bottom:26px;width:92px;height:92px;border-radius:50%;background:var(--sun);pointer-events:auto;touch-action:none;font-weight:900}
+.touch #boost{display:block}
+#hint{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center;background:var(--ink);padding:9px 18px;border-radius:6px;opacity:0;transition:opacity .25s}#hint.show{opacity:1}
+.touch #hint{bottom:132px}
+#pops{position:absolute;inset:max(84px,13%) 0 auto;display:grid;justify-items:center}
+.pop{grid-area:1/1;font-size:clamp(20px,3vw,30px);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;animation:pop .9s both}.pop.big{font-size:clamp(28px,5vw,50px);color:var(--sun)}
+@keyframes pop{0%{transform:scale(.4) rotate(-5deg);opacity:0}15%{transform:scale(1.15) rotate(-3deg);opacity:1}70%{opacity:1}100%{transform:translateY(-60px) rotate(-3deg);opacity:0}}
+#banner{position:absolute;inset:max(140px,24%) 0 auto;text-align:center;font-size:clamp(34px,7vw,84px);line-height:1.05;-webkit-text-stroke:14px var(--ink);paint-order:stroke fill;opacity:0;padding:0 12px}
+#banner.show{animation:ban 2.1s both}@keyframes ban{0%{opacity:0;transform:scale(1.5)}12%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
+#aim{position:fixed;left:0;top:0}#aim span{position:absolute;left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;border:7px solid var(--paper);box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--ink)}#aim #ring{border-color:var(--sun)}
+#aim b{position:absolute;top:66px;left:-150px;width:300px;text-align:center;font-size:20px;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 0 26px #ff2a2a,inset 0 0 120px #ff2a2a}#flash.go{animation:fl .5s}@keyframes fl{0%{opacity:.9}}
+#wipe{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}#wipe.on{opacity:1}
+#pausebox{position:fixed;inset:0;background:#14101cb8;display:grid;place-content:center;justify-items:center;gap:18px}#pausebox h2{margin:0}#quit{border-radius:8px;padding:0 24px}
+@media(max-width:600px){.screen{justify-content:flex-end;padding-bottom:44px;gap:14px}svg.map{position:absolute;left:0;top:74px;width:150px;height:34px}.touch #meter{left:20px;transform:none;bottom:60px;width:52vw}}
+@media(max-height:480px){.screen{gap:9px}h1{font-size:52px}dl{font-size:14px;gap:0 14px}#best{display:none}button.main{font-size:20px;padding:4px 30px 6px}}
+@media(prefers-reduced-motion:reduce){.pop,#banner.show{animation-name:fade}@keyframes fade{0%,100%{opacity:0}15%,80%{opacity:1}}}
+</style>
+</head>
+<body data-state="menu">
+<canvas id="view" aria-label="Game view"></canvas><canvas id="lines" hidden aria-hidden="true"></canvas>
+
+<section class="screen" id="menu">
+  <h1 class="ink">Longback</h1>
+  <p class="lede ink">Surf a mile of angry dragon, tail to head. Run right around its body, then leap off its brow and break the curse.</p>
+  <button class="main" id="play" disabled>Loading</button>
+  <dl class="ink k"><dt>Left / Right</dt><dd>slide around the body</dd><dt>Space</dt><dd>jump, hold to float</dd><dt>Down</dt><dd>slam, in the air</dd><dt>Shift</dt><dd>boost through anything</dd></dl>
+  <dl class="ink f"><dt>Drag</dt><dd>slide around the body</dd><dt>Tap</dt><dd>jump</dd><dt>Flick down</dt><dd>slam, in the air</dd><dt>Boost</dt><dd>smash through anything</dd></dl>
+  <p class="ink" id="best"></p>
+</section>
+
+<section class="screen" id="over">
+  <h2 class="ink">Thrown off</h2>
+  <p class="num ink" id="final">0</p>
+  <p class="lede ink" id="summary"></p>
+  <button class="main" id="again">Ride again</button>
+</section>
+
+<div id="hud">
+  <div class="top">
+    <div><div class="ink" id="score">0</div><div class="ink" id="mult"></div></div>
+    <svg class="map" viewBox="0 0 430 52" aria-hidden="true"><path id="spine" d="M6 34C40 4 70 4 105 26S170 50 205 26 270 4 305 26 360 46 404 22" fill="none" stroke="#14101c" stroke-width="15" stroke-linecap="round"/><path d="M6 34C40 4 70 4 105 26S170 50 205 26 270 4 305 26 360 46 404 22" fill="none" stroke="#fff3dc" stroke-width="8" stroke-linecap="round"/><path d="M396 10l12-9 1 11 17 9-12 13-19-2z" fill="var(--accent)" stroke="#14101c" stroke-width="3" stroke-linejoin="round"/><circle id="dot" r="10" cx="6" cy="34" fill="#ffe23d" stroke="#14101c" stroke-width="4"/></svg>
+    <div class="right"><div id="hearts" role="img" aria-label="3 of 3 lives"><i></i><i></i><i></i></div>
+      <div class="btns"><button id="mute" aria-label="Mute" aria-pressed="false" title="Mute"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16 8a5 5 0 010 8m2-11a9 9 0 010 14" fill="none" stroke="#14101c" stroke-width="2.4"/></svg></button><button id="pause" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button></div></div>
+  </div>
+  <div id="pops"></div><div id="banner" role="status"></div>
+  <div id="hint" role="status"></div>
+  <div id="meter" aria-hidden="true"></div><button id="boost">Boost</button>
+  <div id="aim" hidden><span></span><span id="ring"></span><b class="k">Strike when the rings meet</b><b class="f">Tap when the rings meet</b></div>
+</div>
+<div id="flash"></div><div id="wipe"></div>
+<div id="pausebox" hidden><h2 class="ink">Paused</h2><button class="main" id="resume">Keep riding</button><button id="quit">Quit to title</button></div>
+
+<script>
+{
+  const fail = text => { const b = document.getElementById('play'); if (b.disabled) { b.textContent = 'Could not start'; document.querySelector('.lede').textContent = text; } };
+  addEventListener('error', e => fail(e.target.tagName === 'SCRIPT' ? 'The 3D library did not load. Check your connection and reload.' : 'This game needs WebGL. Try a current browser with hardware acceleration on.'), true);
+}
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

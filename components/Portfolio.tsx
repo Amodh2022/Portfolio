@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { AI_LAB, EXPERIENCE, ORBIT, ORBIT_AI, PROFILE, QUESTS, SKILLS, type Repo, type Role } from "@/lib/data";
@@ -573,8 +574,20 @@ export default function Portfolio({ repos }: { repos: Repo[] }) {
       <section id="arcade" className="wrap s-top">
         <div className="sec-head">
           <h2 className="pixel sec">Arcade</h2>
-          <p>Three mini games. Beat each goal score for +25 XP and the Arcade Champ badge.</p>
+          <p>One big 3D game and three mini games. Beat each mini game&apos;s goal score for +25 XP and the Arcade Champ badge.</p>
         </div>
+        <article className="feature rv">
+          <Image src="/longback/cover.webp" alt="A long green dragon with red fins flying between orange cliffs" width={1280} height={720} sizes="(max-width:720px) 100vw, 640px" />
+          <div>
+            <h3 className="pixel">Longback</h3>
+            <p>Surf a mile of angry dragon, tail to head. Slide right around its body, jump the brambles, dodge the fire, then leap off its brow to break the curse.</p>
+            <div className="feature-stack">{["JavaScript", "Three.js", "WebGL", "Web Audio"].map((t) => <span key={t} className="chipx">{t}</span>)}</div>
+            <div className="feature-links">
+              <a className="cta" href="/longback/index.html" target="_blank" rel="noreferrer">Play</a>
+              <a className="link" href="https://github.com/Amodh2022/Portfolio/tree/main/public/longback" target="_blank" rel="noreferrer">View source &rarr;</a>
+            </div>
+          </div>
+        </article>
         <div className="rv">
           <Arcade best={s.arcade} onSfx={sfx} onEnd={onArcade} />
         </div>

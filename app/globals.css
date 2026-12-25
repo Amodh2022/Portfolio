@@ -254,6 +254,14 @@ kbd{font:inherit;padding:1px 8px;border:2px solid var(--line);background:var(--c
 @media (max-width:720px){.map3d{height:360px}.arena{height:380px}}
 
 /* arcade */
+.feature{display:grid;grid-template-columns:1.25fr 1fr;margin-bottom:40px;background:var(--card);border:2px solid var(--line);box-shadow:6px 6px 0 var(--shadow)}
+.feature img{display:block;width:100%;height:100%;object-fit:cover}
+.feature>div{padding:28px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.feature h3{margin:0;font-size:32px;line-height:1.1}
+.feature p{margin:0;color:var(--ink2)}
+.feature-stack{display:flex;flex-wrap:wrap;gap:8px}
+.feature-links{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
+@media (max-width:720px){.feature{grid-template-columns:1fr}.feature>div{padding:22px}}
 .arcade-tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .arcade-tab{display:flex;flex-direction:column;gap:2px;align-items:flex-start;min-height:44px;padding:8px 16px;background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:4px 4px 0 var(--shadow);cursor:pointer;font-size:13px}
 .arcade-tab .pixel{font-size:16px}
